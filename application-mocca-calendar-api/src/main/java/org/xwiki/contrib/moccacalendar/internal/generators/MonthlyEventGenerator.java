@@ -35,14 +35,14 @@ import org.xwiki.component.annotation.Component;
 @Component
 @Singleton
 @Named("monthly")
-public class MonthlyEventGenerator extends AbstractRecurrentEventGenerator
+public class MonthlyEventGenerator extends AbstractFixedPeriodEventGenerator
 {
 
     /**
-     * increment the calendar by one month.
+     * Default constructor.
      */
-    protected void incrementCalendarByOnePeriod(Calendar cal, int... pos)
+    public MonthlyEventGenerator()
     {
-        cal.add(Calendar.MONTH, 1);
+        super(Calendar.MONTH, 1);
     }
 }
