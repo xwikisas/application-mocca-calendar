@@ -171,12 +171,13 @@ public abstract class AbstractRecurrentEventGenerator implements RecurrentEventG
      * @throws Exception if something went wrong while jumping to the event (e.g. the recurrent event starting too
      *     far in the past.
      */
-    protected void jumpToFirstEventAfterDate(Calendar cal, final long duration, final Date dateFrom) throws Exception
+    protected void jumpToFirstEventAfterDate(Calendar cal, final long duration, final Date dateFrom, int... pos)
+        throws Exception
     {
         int i = 0;
         // stupid, inefficient, but should work
         while (cal.getTimeInMillis() + duration < dateFrom.getTime()) {
-            incrementCalendarByOnePeriod(cal);
+            incrementCalendarByOnePeriod(cal, pos);
             i += 1;
             if (i > MAX_SKIPPED_INSTANCES) {
                 throw new Exception("Event recurrence limit reached.");

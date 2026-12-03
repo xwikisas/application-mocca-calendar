@@ -81,7 +81,7 @@ public class MonthlySpecificEventGenerator extends AbstractRecurrentEventGenerat
         cal.setTime(startDate);
         int occurrence = getOccurrence(cal);
         try {
-            jumpToFirstEventAfterDate(cal, duration, dateFrom);
+            jumpToFirstEventAfterDate(cal, duration, dateFrom, occurrence);
         } catch (Exception e) {
             logger.warn("Error while computing first recurrent event occurrence for [{}]. Cause: [{}]", event,
                 ExceptionUtils.getRootCauseMessage(e));
