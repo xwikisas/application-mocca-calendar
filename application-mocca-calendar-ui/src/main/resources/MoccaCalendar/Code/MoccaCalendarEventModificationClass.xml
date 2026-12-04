@@ -63,7 +63,7 @@
       <contenttype>---</contenttype>
       <customDisplay/>
       <disabled>0</disabled>
-      <editor>Text</editor>
+      <editor>Wysiwyg</editor>
       <name>description</name>
       <number>6</number>
       <picker>0</picker>
@@ -235,10 +235,29 @@
       <cache>long</cache>
     </property>
     <property>
-      <code>require(['moment'], function(moment) {
+      <code>require(['jquery', 'moment'], function(jQuery, moment) {
 
-  function disable(element) { element.setAttribute('disabled','disabled') }
-  function enable(element) { element.removeAttribute('disabled') }
+  function disable(element) { element.setAttribute('disabled','disabled'); setEditorReadOnly(element, true) }
+  function enable(element) { element.removeAttribute('disabled'); setEditorReadOnly(element, false) }
+
+  // The WYSIWYG editor of a text area is read-only if the text area is disabled when the editor is created, and it
+  // doesn't follow the later changes of the text area, so it has to be updated with it.
+  function setEditorReadOnly(textArea, readOnly) {
+    var editor = Object.values((window.CKEDITOR || {}).instances || {})
+      .find(editor =&gt; editor.element &amp;&amp; editor.element.$ === textArea);
+    if (!editor) {
+      // Not created yet: it will take the state of the text area.
+      return;
+    }
+    if (editor.status === 'ready') {
+      editor.setReadOnly(readOnly);
+    } else {
+      // The editor is being created and might have already read the previous state of the text area.
+      editor.once('instanceReady', function() {
+        editor.setReadOnly(textArea.hasAttribute('disabled'));
+      });
+    }
+  }
 
   function setOriginalDateFormat() {
     const endDateInput = document.querySelector('input[id^="MoccaCalendar\\.Code\\.MoccaCalendarEventModificationClass_"][id$="_endDate"]');
@@ -270,19 +289,31 @@
     }
     event.stop()
 
-    // If an event has the allDay flag checked, we must change the format of the dates back to the original
-    // MoccaCalendarEventModificationClass date format, so that the corresponding object can be created or modified
-    // correctly.
-    if ($('MoccaCalendar.MoccaCalendarEventClass_0_allDay').checked) {
-      setOriginalDateFormat();
-    }
     if (action == 'action_save' || action == 'action_saveandcontinue' || action == 'save-moccacalendar-event') {
+      // The form is sent with Ajax, so let the WYSIWYG editor update its form field first. This is done before
+      // changing the date format below, so that the form is left untouched if the save is canceled.
+      var beforeSave = jQuery.Event('xwiki:actions:beforeSave');
+      jQuery(document).trigger(beforeSave, {form: $('mocca-event-edit-form')});
+      if (beforeSave.isDefaultPrevented()) {
+        return
+      }
+      // If an event has the allDay flag checked, we must change the format of the dates back to the original
+      // MoccaCalendarEventModificationClass date format, so that the corresponding object can be created or modified
+      // correctly.
+      if ($('MoccaCalendar.MoccaCalendarEventClass_0_allDay').checked) {
+        setOriginalDateFormat();
+      }
       new Ajax.Request(
          new XWiki.Document( new XWiki.DocumentReference('', ['MoccaCalendar','Code'], 'EventModificationService')).getURL('get'),
          {
            method: 'post',
            parameters: $('mocca-event-edit-form').serialize({submit:false}),
            onSuccess: function(response) {
+              // The form isn't submitted by the save action, so tell the WYSIWYG editor that its content is saved:
+              // otherwise it asks for a confirmation when leaving the page.
+              Object.values((window.CKEDITOR || {}).instances || {})
+                .filter(editor =&gt; editor.element &amp;&amp; editor.element.$.closest('#mocca-event-edit-form'))
+                .forEach(editor =&gt; editor.resetDirty());
               if (action == 'action_save') {
                 new XWiki.widgets.Notification( "saved", "done");
                 var viewUrl =  docviewurl + '?instanceStart=' + encodeURIComponent($('eventOrigStartDate').getAttribute('value'))
@@ -308,17 +339,21 @@
     }
   }
 
+  // The WYSIWYG editor manages the HTML conversion marker of its field: it starts in source mode if the marker is
+  // disabled, and then saves its HTML without conversion. The field itself is disabled, so it isn't sent anyway.
+  var NOT_HTML_CONVERSION_MARKER = ':not([name="RequiresHTMLConversion"])'
+
   function editOnlyThisInstance() {
     // here we tell the default handler in the main "Macro" code not to save
     // if we are in the edit dialog modal
     document.fire('xwiki:moccacalendar:editmode', {'oneInstance' : true})
     $$("#mocca-event-edit-form input#save-moccacalendar-event").each(function (e) { e.observe('click', onSaveClick) } )
     $('allEventsFields').hide()
-    $$('#allEventsFields input').each(disable)
+    $$('#allEventsFields input' + NOT_HTML_CONVERSION_MARKER).each(disable)
     $$('#allEventsFields textarea').each(disable)
     $$('input[name=language]').each(disable)
     $$('#oneEventFields textarea').each(enable)
-    $$('#oneEventFields input').each(enable)
+    $$('#oneEventFields input' + NOT_HTML_CONVERSION_MARKER).each(enable)
     $('oneEventFields').show()
   }
 
@@ -326,11 +361,11 @@
     document.fire('xwiki:moccacalendar:editmode', {'oneInstance' : false})
     $$("#mocca-event-edit-form input#save-moccacalendar-event").each(function (e) { e.stopObserving('click', onSaveClick) } )
     $('oneEventFields').hide()
-    $$('#oneEventFields input').each(disable)
+    $$('#oneEventFields input' + NOT_HTML_CONVERSION_MARKER).each(disable)
     $$('#oneEventFields textarea').each(disable)
     $$('input[name=language]').each(enable)
     $$('#allEventsFields textarea').each(enable)
-    $$('#allEventsFields input').each(enable)
+    $$('#allEventsFields input' + NOT_HTML_CONVERSION_MARKER).each(enable)
     $('allEventsFields').show()
   }
 
@@ -358,6 +393,10 @@
           }
           $$('form #oneEventFields input').each(removeIndex)
           $$('form #oneEventFields textarea').each(removeIndex)
+          // The HTML conversion on save looks up the description field by this name.
+          $$('form #oneEventFields input[name="RequiresHTMLConversion"]').each(function(elem) {
+            elem.value = elem.value.replace(/_-[0-9]+_/, '_')
+          })
         }
     }
   }
