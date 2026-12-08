@@ -168,6 +168,9 @@ public abstract class AbstractRecurrentEventGenerator implements RecurrentEventG
      * @param cal the calendar, set to the start of the first instance of the event
      * @param duration the duration of an instance in milliseconds
      * @param dateFrom the date at or after which the instance should end
+     * @param pos optional generator-specific values passed on to
+     *     {@link #incrementCalendarByOnePeriod(Calendar, int...)} (e.g. the occurrence of the weekday in the month for
+     *     monthly specific events)
      * @throws Exception if something went wrong while jumping to the event (e.g. the recurrent event starting too
      *     far in the past.
      */
