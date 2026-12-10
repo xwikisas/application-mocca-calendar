@@ -243,7 +243,12 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
   },
   showCreateEvent: function(extraParams) {
     var params = extraParams || '';
-    return new XWiki.MoccaCalendar.MoccaCalendarPopup({pageURL: this.createEventBaseUrl + params}, this);
+    // The form is displayed for a placeholder page, and the files uploaded in it are kept for this page until the
+    // event is saved (see NewEventUploadedFilesListener). Use a new placeholder for each event, so that the files of the
+    // previous events are not listed or attached again.
+    var placeholderName = 'randomPage' + Math.random().toString(36).substring(2, 12);
+    var pageURL = this.createEventBaseUrl.replace(/\/randomPage[^\/?#]*/, '/' + placeholderName);
+    return new XWiki.MoccaCalendar.MoccaCalendarPopup({pageURL: pageURL + params}, this);
   },
   updateEvent: function(page, isResize, delta, startDate, endDate, revertFunc) {
     // FIXME: this only works "by accident" for meeting events, as they use the same fields for start/end date
@@ -306,7 +311,10 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
       jQuery('#' + jQuery(this).data('colpickId')).remove();
     });
   }
-  
+
+  // The modal is reopened for each event, but the CKEditor listeners configuring its editors are added only once.
+  var modalEditorsConfigured = false;
+
   //
   // the dialog to show / edit events
   //
@@ -409,6 +417,7 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
       if (!this.dialog || !this.dialog.parentNode) {
         return;
       }
+      this.destroyEditors();
       $super(event);
     },
 
@@ -492,7 +501,13 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
     */
     saveEvent: function(parentCalendar, newEventName) {
       var saveUrl;
+      var saveParameters = {};
       if (this.interactionParameters.isNew) {
+        // The uploaded files in the description are attached to the form's placeholder page. Send the placeholder page
+        // on the save request so the files are moved to the new event (see NewEventUploadedFilesListener). Keep the
+        // placeholder page, as a failed save reloads the form for the event page.
+        this.uploadedFilesDocument = this.uploadedFilesDocument || this.getUploadedFilesDocument();
+        saveParameters.uploadedFilesDocument = this.uploadedFilesDocument;
         var calendarRef = XWiki.Model.resolve(parentCalendar, XWiki.EntityType.SPACE);
         var newEventSpaceRef = new XWiki.EntityReference(newEventName, XWiki.EntityType.SPACE, calendarRef);
         var newEventRef = new XWiki.EntityReference("WebHome", XWiki.EntityType.DOCUMENT, newEventSpaceRef);
@@ -501,6 +516,14 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
         saveUrl = this.interactionParameters.event.saveUrl;
       }
       this.content.writeAttribute('action', saveUrl + '&amp;xpage=plain&amp;ajax=true');
+      // Let the WYSIWYG editor update its form field (the HTML is converted to wiki syntax on save).
+      var beforeSave = jQuery.Event('xwiki:actions:beforeSave');
+      jQuery(document).trigger(beforeSave, {form: this.content});
+      if (beforeSave.isDefaultPrevented()) {
+        this.saving = false;
+        this.savingBox.hide();
+        return;
+      }
       let formData = new FormData(this.content);
       if (formData.get('MoccaCalendar.MoccaCalendarEventClass_0_allDay') == 1) {
         this.content.querySelectorAll('input.datetime').forEach(dateInput =&gt; {
@@ -520,6 +543,7 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
         });
       }
       this.content.request({
+        parameters: saveParameters,
         onSuccess: function() {
           this.saving = false;
           this.savingBox.hide();
@@ -532,7 +556,13 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
           try {
             this.saving = false;
             var responseText = e.responseText;
+            // The returned form gets new editors, which need the names of the current ones.
+            this.destroyEditors();
+            // The WYSIWYG editor lists the files uploaded so far in hidden inputs, which aren't in the returned form,
+            // so keep them: otherwise these files wouldn't be attached on the next save.
+            var uploadedFiles = $("forminnercontent").select('input[name="uploadedFiles"]');
             $("forminnercontent").innerHTML = responseText;
+            uploadedFiles.each(input =&gt; $("forminnercontent").insert(input));
             this.savingBox.hide();
             if (e.status &gt; 400) { this.helper.displayError(); }
 
@@ -600,8 +630,100 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
       });
     },
 
+    /** Trim the editors of the event modal to the essentials; the slash menu still gives access to the rest. */
+    configureModalEditors: function() {
+      var trimEditorConfig = this.trimEditorConfig;
+      require(['xwiki-ckeditor'], function(ckeditorPromise) {
+        ckeditorPromise.done(function(ckeditor) {
+          if (modalEditorsConfigured) {
+            return;
+          }
+          modalEditorsConfigured = true;
+          var configure = function(editor) {
+            editor.once('configLoaded', function() {
+              if (editor.element &amp;&amp; editor.element.$.closest('#mocca-event-edit-form')) {
+                trimEditorConfig(editor.config);
+              }
+            });
+          };
+          ckeditor.on('instanceCreated', event =&gt; configure(event.editor));
+          // Editors created while CKEditor was loading haven't loaded their configuration yet (it's asynchronous).
+          Object.values(ckeditor.instances).filter(editor =&gt; editor.status === 'unloaded').forEach(configure);
+        });
+      }, function() {
+        // The editor isn't loaded on this page (see $loadDescriptionEditor), so there's nothing to configure.
+      });
+    },
+
+    trimEditorConfig: function(config) {
+      config.removeButtons = [config.removeButtons, 'Source,Replace,Blockquote,Undo,Redo,Maximize']
+        .filter(Boolean).join(',');
+      // Removing the plugin also disables typing ':' to insert emojis.
+      config.removePlugins = [config.removePlugins, 'emoji'].filter(Boolean).join(',');
+      config.removeQuickActions = (config.removeQuickActions || []).concat('emoji');
+      var insertMenu = config.toolbarMenus &amp;&amp; config.toolbarMenus.insert;
+      if (insertMenu) {
+        // Copy: the menu definitions are shared with the other editors on the page.
+        config.toolbarMenus = Object.assign({}, config.toolbarMenus, {insert: Object.assign({}, insertMenu, {
+          groups: insertMenu.groups.filter(group =&gt; group.id !== 'macros' &amp;&amp; group.id !== 'otherMacros')
+        })});
+      }
+    },
+
+    /**
+     * The editors of the modal, found by their text area so that the editors that are still loading (their
+     * configuration isn't loaded yet) are found too.
+     */
+    getModalEditors: function() {
+      var dialog = this.dialog;
+      return Object.values((window.CKEDITOR || {}).instances || {})
+        .filter(editor =&gt; dialog &amp;&amp; editor.element &amp;&amp; dialog.contains(editor.element.$));
+    },
+
+    /**
+     * Destroy the editors of the modal when it closes, so that their instance names are free when it's reopened. This
+     * includes the editors that are still loading (e.g. the modal is closed right after it's opened): otherwise their
+     * text areas would be left without an editor next time, showing the description HTML.
+     */
+    destroyEditors: function() {
+      this.getModalEditors().forEach(editor =&gt; editor.destroy(true));
+    },
+
+    /**
+     * The page the files of the modal editor are uploaded to. For a new event, it's a placeholder page, so the save
+     * request has to name it for the files to be attached to the event page (see NewEventUploadedFilesListener).
+     */
+    getUploadedFilesDocument: function() {
+      var editor = this.getModalEditors()[0];
+      var sourceDocument = editor &amp;&amp; editor.config.sourceDocument;
+      return sourceDocument ? XWiki.Model.serialize(sourceDocument.documentReference) : '';
+    },
+
+    /** Show the link to the event page when the description preview is cut by its line limit. */
+    revealDescriptionMoreLink: function(formcontent) {
+      // The paragraph or list kept in the preview (see MoccaCalendarScriptService#getDescriptionPreview).
+      var preview = formcontent.down('.moccacal-description-preview .moccacal-description-text');
+      var moreLink = formcontent.down('.moccacal-description-more');
+      if (!preview || !moreLink) {
+        return;
+      }
+      var check = function() {
+        if (preview.scrollHeight &gt; preview.clientHeight) {
+          moreLink.removeAttribute('hidden');
+        }
+      };
+      check();
+      // Images change the height once loaded.
+      preview.select('img').invoke('observe', 'load', check);
+    },
+
     loadEventContent: function() {
       var url;
+      if (this.interactionParameters.editMode &amp;&amp;
+          this.helper.createEventBaseUrl.indexOf('disabled=disabled') === -1) {
+        // Before the form is loaded, so that the editor created for it gets the modal configuration.
+        this.configureModalEditors();
+      }
       if (this.interactionParameters.isNew) {
         url = this.interactionParameters.pageURL;
       } else {
@@ -641,6 +763,7 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
             buttons.down('#cancel-moccacalendar-event').observe('click', this.closeDialog.bind(this));
             $("MoccaCalendar.MoccaCalendarEventClass_0_title").focus();
           } else {
+            this.revealDescriptionMoreLink(formcontent);
             var leftGroup = new Element('div', {'class':'btn-group btn-group-left'});
             buttons.insert(leftGroup);
             if (this.interactionParameters.event.canEdit) {
@@ -1384,6 +1507,24 @@ div.calendar-buttons span.buttonwrapper {
 
 .fc-scroller.fc-time-grid-container {
   max-height: 600px;
+}
+
+/* Event description preview in the modal: first paragraph or list (at most 10 lines) and small images, the rest is
+   on the event page. */
+.moccacal-description-preview .moccacal-description-text {
+  /* Fallback for browsers without the lh unit (10 lines at the default line height). */
+  max-height: 14.3em;
+  max-height: ~"10lh";
+  overflow: hidden;
+}
+.moccacal-description-preview p {
+  margin-bottom: 0.5em;
+}
+.moccacal-description-preview img {
+  max-height: 8em;
+  max-width: 100%;
+  width: auto;
+  height: auto;
 }</code>
     </property>
     <property>
@@ -1746,6 +1887,12 @@ $xwiki.ssx.use("MoccaCalendar.Code.Macro", $parameterMap)
 #set($right = "agendaDay,agendaWeek,month,plainList")
 
 #set($canCreateEvents = $xwiki.hasAccessLevel("edit", $xcontext.getUser(), $calendarDoc))
+## The event modal loads its form with xpage=plain, which doesn't include skin extensions, so the description editor
+## has to be loaded with the calendar. Only the users who can edit events need it, but each event has its own rights,
+## which can differ from the rights of the calendar page (e.g. events from other pages or wikis, or rights set on the
+## events only), so the editor is loaded for the users who can create events and for all the logged in users.
+#set ($mayEditEvents = $canCreateEvents || "$!xcontext.userReference" != '')
+#set ($loadDescriptionEditor = $mayEditEvents &amp;&amp; $disableCreationEvent == '')
 
 ## Macro for the modal that's used on deleting an event
 #macro(showDeleteEventsModal)
@@ -1849,6 +1996,15 @@ $xwiki.ssx.use("MoccaCalendar.Code.Macro", $parameterMap)
 {{/velocity}}
 
 {{velocity}}
+#if ($loadDescriptionEditor)
+{{include reference="CKEditor.VelocityMacros"/}}
+#end
+{{/velocity}}
+
+{{velocity}}
+#if ($loadDescriptionEditor)
+  #importCKEditorResources
+#end
 #macro(getSubscribedCalendars)
   #set ($query =  ", BaseObject as obj where doc.fullName = obj.name and obj.className = 'MoccaCalendar.MoccaCalendarSubscribeClass'")
   #set ($calendarDocumentsReferences = $services.query.hql($query).execute())

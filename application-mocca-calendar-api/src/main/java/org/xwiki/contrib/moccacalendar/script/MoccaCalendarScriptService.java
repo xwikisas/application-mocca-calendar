@@ -67,7 +67,10 @@ import org.xwiki.query.QueryFilter;
 import org.xwiki.query.QueryManager;
 import org.xwiki.rendering.syntax.Syntax;
 import org.xwiki.script.service.ScriptService;
+import org.xwiki.security.authorization.ContextualAuthorizationManager;
+import org.xwiki.security.authorization.Right;
 import org.xwiki.stability.Unstable;
+import org.xwiki.store.TemporaryAttachmentSessionsManager;
 import org.xwiki.wiki.descriptor.WikiDescriptor;
 import org.xwiki.wiki.descriptor.WikiDescriptorManager;
 import org.xwiki.wiki.manager.WikiManagerException;
@@ -153,6 +156,12 @@ public class MoccaCalendarScriptService implements ScriptService
 
     @Inject
     private Logger logger;
+
+    @Inject
+    private TemporaryAttachmentSessionsManager temporaryAttachmentSessionsManager;
+
+    @Inject
+    private ContextualAuthorizationManager contextualAuthorizationManager;
 
     /**
      * Get all calendars.
@@ -933,6 +942,36 @@ public class MoccaCalendarScriptService implements ScriptService
         }
 
         return event;
+    }
+
+    /**
+     * @param event an event instance, as returned by {@link #getEventInstance(Document, Date)}
+     * @return a preview of the event description: its first paragraph or list and its first two images (key
+     *     {@code html}), and whether some content was left out (key {@code truncated})
+     * @since 2.23.0
+     */
+    @Unstable
+    public Map<String, Object> getDescriptionPreview(EventInstance event)
+    {
+        return Utils.getDescriptionPreview(event.getDescriptionHtml());
+    }
+
+    /**
+     * Forgets the files uploaded with the WYSIWYG editor for the given page, and deletes their temporary content. The
+     * save action does it when a page is saved, so this has to be done by the pages that save it themselves, once the
+     * uploaded files are attached to it.
+     * <p>
+     * Only the files of the current session are removed, and only if the current user can edit the page.
+     *
+     * @param documentReference the page the files were uploaded to
+     * @return {@code true} if the files were removed, {@code false} if there were none or if the rights are missing
+     * @since 2.23.0
+     */
+    @Unstable
+    public boolean removeUploadedFiles(DocumentReference documentReference)
+    {
+        return this.contextualAuthorizationManager.hasAccess(Right.EDIT, documentReference)
+            && this.temporaryAttachmentSessionsManager.removeUploadedAttachments(documentReference);
     }
 
     private void sortEvents(final List<EventInstance> events, final boolean ascending)
