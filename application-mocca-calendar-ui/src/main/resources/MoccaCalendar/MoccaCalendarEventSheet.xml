@@ -225,7 +225,7 @@ $doc.display($field)
         &lt;span class="xRequired"&gt;&lt;/span&gt;
       &lt;/label&gt;
     : &lt;input id="${editPrefix}_title" type="text" name="title"
-        value="$services.rendering.escape($escapetool.xml($doc.getPlainTitle()), 'xwiki/2.1')" /&gt;
+        value="$services.rendering.escape($escapetool.xml($doc.title), 'xwiki/2.1')" /&gt;
       #showvalidationmessage("val_title_already_exists")
       &lt;span class="val_title_notempty xErrorMsg" style="display:none;"&gt;
         $escapetool.xml($services.localization.render('val_title_notempty'))&lt;/span&gt;
@@ -333,7 +333,7 @@ $doc.display($field)
         &lt;span class="xRequired"&gt;&lt;/span&gt;
       &lt;/label&gt;
     : &lt;input id="${editOnePrefix}_title" type="text" name="${editOnePrefix}_title"
-        value="$services.rendering.escape($escapetool.xml($doc.getPlainTitle()), 'xwiki/2.1')" /&gt;
+        value="$services.rendering.escape($escapetool.xml($doc.title), 'xwiki/2.1')" /&gt;
     ; &lt;label for="${editOnePrefix}_startDate"&gt;
         $services.rendering.escape($escapetool.xml($doc.displayPrettyName('startDate', false, false)), 'xwiki/2.1')
         &lt;span class="xRequired"&gt;&lt;/span&gt;

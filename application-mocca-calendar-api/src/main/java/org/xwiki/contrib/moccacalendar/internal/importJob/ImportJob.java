@@ -23,11 +23,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.moccacalendar.importJob.ImportJobRequest;
@@ -39,6 +41,7 @@ import org.xwiki.job.GroupedJob;
 import org.xwiki.job.JobGroupPath;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.stability.Unstable;
+import org.xwiki.user.GuestUserReference;
 import org.xwiki.user.UserReference;
 import org.xwiki.user.UserReferenceResolver;
 
@@ -62,6 +65,12 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
      * Mocca calendar import job type.
      */
     public static final String JOB_TYPE = "moccacalendar.import";
+
+    /**
+     * Runs of line breaks (ASCII control characters, next line, line and paragraph separators) and of other control
+     * characters, none of which belong in a title.
+     */
+    private static final Pattern LINE_BREAKS_AND_CONTROLS = Pattern.compile("[\\p{Cntrl}\\u0085\\u2028\\u2029]+");
 
     @Inject
     private Provider<XWikiContext> wikiContextProvider;
@@ -120,7 +129,7 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
                     progressManager.endStep(this);
                     break;
                 }
-                String eventName = calendarEvent.getTitle().trim();
+                String eventName = getEventName(calendarEvent);
                 if (eventName.isEmpty()) {
                     continue;
                 }
@@ -141,6 +150,16 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
         }
     }
 
+    /**
+     * An iCalendar summary can contain line breaks, so we join them as the event name is used as the title and the name
+     * of the event page, which hold a single line of text.
+     */
+    private String getEventName(CalendarEvent calendarEvent)
+    {
+        String title = StringUtils.defaultString(calendarEvent.getTitle());
+        return LINE_BREAKS_AND_CONTROLS.matcher(title).replaceAll(" ").trim();
+    }
+
     private void batchSave(List<XWikiDocument> eventDocuments) throws XWikiException
     {
         if (!status.isCanceled()) {
@@ -150,7 +169,7 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
             UserReference userReference = this.resolver.resolve(this.request.getUserReference());
             for (XWikiDocument calendarEvent : eventDocuments) {
                 calendarEvent.getAuthors().setCreator(userReference);
-                calendarEvent.getAuthors().setEffectiveMetadataAuthor(userReference);
+                calendarEvent.getAuthors().setEffectiveMetadataAuthor(GuestUserReference.INSTANCE);
                 wiki.saveDocument(calendarEvent, wikiContext);
             }
             progressManager.endStep(this);

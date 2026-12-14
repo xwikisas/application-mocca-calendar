@@ -66,7 +66,7 @@ public class CalendarEventImporter
     private static final Map<String, String> PROPERTY_MAP = Map.of(
         "X-MOCCA-TEXT-COLOR", EventConstants.PROPERTY_TEXTCOLOR_NAME,
         "X-MOCCA-SHOW-AUTHOR", EventConstants.PROPERTY_SHOW_AUTHOR
-        );
+    );
 
     @Inject
     private HTMLConverter htmlConverter;
@@ -198,8 +198,11 @@ public class CalendarEventImporter
             eventModObj.set(EventConstants.PROPERTY_STARTDATE_NAME, eventModification.getModifiedStartDate(),
                 wikiContext);
             eventModObj.set(EventConstants.PROPERTY_ENDDATE_NAME, eventModification.getModifiedEndDate(), wikiContext);
-            addConvertedPropertyToObject(eventModification.getModifiedTitle(), eventModObj,
-                EventConstants.PROPERTY_TITLE_NAME);
+            // The title of an event instance is plain text, like the iCalendar summary it comes from.
+            String modifiedTitle = eventModification.getModifiedTitle();
+            if (StringUtils.isNotBlank(modifiedTitle)) {
+                eventModObj.set(EventConstants.PROPERTY_TITLE_NAME, modifiedTitle.trim(), wikiContext);
+            }
 
             addConvertedPropertyToObject(eventModification.getModifiedDescription(), eventModObj,
                 EventConstants.PROPERTY_DESCRIPTION_NAME);
