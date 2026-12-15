@@ -129,7 +129,7 @@ public abstract class AbstractRecurrentEventGenerator implements RecurrentEventG
      * every {@code amount} {@code field}s.
      *
      * @param cal the calendar, set to the start of the first instance of the event
-     * @param field the {@link Calendar} field of the period of the event, e.g. {@link Calendar#WEEK_OF_YEAR}
+     * @param field the {@link Calendar} field of the period of the event, e.g. {@link Calendar#MONTH}
      * @param amount the number of {@code field} units in the period of the event
      * @param duration the duration of an instance in milliseconds
      * @param dateFrom the date at or after which the instance should end

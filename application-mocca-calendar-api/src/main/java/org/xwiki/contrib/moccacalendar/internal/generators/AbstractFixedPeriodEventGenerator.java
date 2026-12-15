@@ -74,38 +74,32 @@ public abstract class AbstractFixedPeriodEventGenerator extends AbstractRecurren
         final long duration, final Date dateFrom, final Date dateTo)
     {
         try {
-            return computeEventInstances(event, startDate, duration, dateFrom, dateTo);
+            Calendar start = Calendar.getInstance();
+            start.setTime(startDate);
+            List<EventInstance> eventInstances = new ArrayList<>();
+            long periods = countPeriodsToFirstEventAfterDate(start, this.field, this.amount, duration, dateFrom);
+            Calendar cal = getInstanceStart(start, this.field, this.amount, periods);
+            while (cal.getTime().compareTo(dateTo) <= 0) {
+                EventInstance instance = new EventInstance();
+                instance.setStartDate(new DateTime(cal.getTimeInMillis()));
+                instance.setEndDate(new DateTime(cal.getTimeInMillis() + duration));
+
+                eventInstances.add(instance);
+
+                if (eventInstances.size() >= MAX_INSTANCES) {
+                    logger.info("maximal number of events generated for [{}]; stopping", event);
+                    break;
+                }
+
+                cal = getInstanceStart(start, this.field, this.amount, ++periods);
+            }
+
+            return eventInstances;
         } catch (ArithmeticException e) {
             // Instances too far from the start of the event, e.g. a view near the end of time.
             logger.warn("Error while computing the recurrent event instances for [{}]. Cause: [{}]", event,
                 ExceptionUtils.getRootCauseMessage(e));
             return List.of();
         }
-    }
-
-    private List<EventInstance> computeEventInstances(final XWikiDocument event, final Date startDate,
-        final long duration, final Date dateFrom, final Date dateTo)
-    {
-        Calendar start = Calendar.getInstance();
-        start.setTime(startDate);
-        List<EventInstance> eventInstances = new ArrayList<>();
-        long periods = countPeriodsToFirstEventAfterDate(start, this.field, this.amount, duration, dateFrom);
-        Calendar cal = getInstanceStart(start, this.field, this.amount, periods);
-        while (cal.getTime().compareTo(dateTo) <= 0) {
-            EventInstance instance = new EventInstance();
-            instance.setStartDate(new DateTime(cal.getTimeInMillis()));
-            instance.setEndDate(new DateTime(cal.getTimeInMillis() + duration));
-
-            eventInstances.add(instance);
-
-            if (eventInstances.size() >= MAX_INSTANCES) {
-                logger.info("maximal number of events generated for [{}]; stopping", event);
-                break;
-            }
-
-            cal = getInstanceStart(start, this.field, this.amount, ++periods);
-        }
-
-        return eventInstances;
     }
 }
