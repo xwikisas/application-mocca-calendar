@@ -25,14 +25,14 @@
   <parent>
     <groupId>com.xwiki.mocca-calendar</groupId>
     <artifactId>application-mocca-calendar</artifactId>
-    <version>2.22.1-SNAPSHOT</version>
+    <version>2.23.1-SNAPSHOT</version>
   </parent>
   <artifactId>application-mocca-calendar-api</artifactId>
   <name>Calendar Application - API</name>
   <description>API for the Calendar Application (Pro)</description>
   <properties>
     <!-- Test coverage -->
-    <xwiki.jacoco.instructionRatio>0.23</xwiki.jacoco.instructionRatio>
+    <xwiki.jacoco.instructionRatio>0.31</xwiki.jacoco.instructionRatio>
     <!-- Name to display by the Extension Manager -->
     <xwiki.extension.name>Calendar Application API</xwiki.extension.name>
   </properties>

@@ -37,6 +37,26 @@
   <syntaxId>xwiki/2.1</syntaxId>
   <hidden>true</hidden>
   <content>{{velocity}}
+## The WYSIWYG editor uploads the files temporarily, and lists them in the request (uploadedFiles). The save action
+## attaches them to the saved document, but this service saves the event itself, so it has to attach them.
+#macro (_attachUploadedFiles $eventDoc)
+  #set ($_uploadedFiles = $request.getParameterValues('uploadedFiles'))
+  #if ($_uploadedFiles)
+    #set ($_temporaryAttachments = {})
+    #foreach ($_temporaryAttachment in
+        $services.temporaryAttachments.listTemporaryAttachments($eventDoc.documentReference))
+      #set ($discard = $_temporaryAttachments.put($_temporaryAttachment.filename, $_temporaryAttachment))
+    #end
+    #foreach ($_uploadedFile in $_uploadedFiles)
+      #if ($_temporaryAttachments.containsKey($_uploadedFile))
+        #set ($_content = $_temporaryAttachments.get($_uploadedFile).contentInputStream)
+        #set ($discard = $eventDoc.addAttachment($_uploadedFile, $_content))
+        ## The content is copied to the attachment, so the stream isn't needed anymore.
+        #set ($discard = $_content.close())
+      #end
+    #end
+  #end
+#end
 #set($eventDocStr = $request.getParameter('eventDoc'))
 #set($modificationClass = 'MoccaCalendar.Code.MoccaCalendarEventModificationClass')
 #if ($request.method == 'POST')
@@ -46,6 +66,7 @@
     #set($discard = $response.setStatus(400))
   #else
     #set($eventDoc = $xwiki.getDocument($eventDocStr))
+    #_attachUploadedFiles($eventDoc)
     #if ($request.getParameter('modificationIsNew') == 'true')
       #set($newModification = $eventDoc.addObjectFromRequest())
       #set($discard = $eventDoc.save($services.localization.render('moccacalendar.modify.createMessage'), true))
@@ -54,6 +75,8 @@
       ## here we could check that $updated.size() == 1; otherwise something went wrong
       #set($discard = $eventDoc.save($services.localization.render('moccacalendar.modify.saveMessage'), true))
     #end
+    ## The uploaded files are now attached to the event, so their temporary copies can be deleted.
+    #set ($discard = $services.moccacalendar.removeUploadedFiles($eventDoc.documentReference))
   #end
 #end
 {{/velocity}}</content>

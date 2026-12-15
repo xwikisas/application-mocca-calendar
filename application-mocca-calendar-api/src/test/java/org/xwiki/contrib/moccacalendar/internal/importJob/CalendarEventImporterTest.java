@@ -19,6 +19,7 @@
  */
 package org.xwiki.contrib.moccacalendar.internal.importJob;
 
+import java.util.Date;
 import java.util.List;
 
 import javax.inject.Named;
@@ -27,19 +28,29 @@ import javax.inject.Provider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
+import org.xwiki.contrib.moccacalendar.internal.EventConstants;
+import org.xwiki.fullcalendar.model.CalendarEvent;
+import org.xwiki.fullcalendar.model.RecurrentEventModification;
 import org.xwiki.model.reference.DocumentReference;
 import org.xwiki.model.reference.DocumentReferenceResolver;
 import org.xwiki.test.junit5.mockito.ComponentTest;
 import org.xwiki.test.junit5.mockito.InjectMockComponents;
 import org.xwiki.test.junit5.mockito.MockComponent;
+import org.xwiki.wysiwyg.converter.HTMLConverter;
 
 import com.xpn.xwiki.XWiki;
 import com.xpn.xwiki.XWikiContext;
 import com.xpn.xwiki.doc.XWikiDocument;
+import com.xpn.xwiki.objects.BaseObject;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -68,6 +79,9 @@ class CalendarEventImporterTest
     private Provider<XWikiContext> wikiContextProvider;
 
     @MockComponent
+    private HTMLConverter htmlConverter;
+
+    @MockComponent
     @Named("current")
     private DocumentReferenceResolver<String> documentReferenceResolver;
 
@@ -86,7 +100,7 @@ class CalendarEventImporterTest
         when(this.wikiContextProvider.get()).thenReturn(this.context);
         when(this.context.getWiki()).thenReturn(this.wiki);
         when(this.documentReferenceResolver.resolve(PARENT)).thenReturn(PARENT_REF);
-        when(this.wiki.getDocument(EVENT_REF, this.context)).thenReturn(this.eventDoc);
+        when(this.wiki.getDocument(any(DocumentReference.class), any(XWikiContext.class))).thenReturn(this.eventDoc);
         when(this.eventDoc.isNew()).thenReturn(true);
     }
 
@@ -112,6 +126,40 @@ class CalendarEventImporterTest
     {
         assertRenamed(
             this.importer.getUniqueEventName(EVENT_NAME, PARENT, List.of(new XWikiDocument(EVENT_REF))));
+    }
+
+    @Test
+    void importCalendarEventKeepsModifiedTitleAsPlainText() throws Exception
+    {
+        DocumentReference eventClassRef = new DocumentReference("xwiki", "MoccaCalendar", "EventClass");
+        DocumentReference recurrenceClassRef = new DocumentReference("xwiki", "MoccaCalendar", "RecurrenceClass");
+        DocumentReference modificationClassRef = new DocumentReference("xwiki", "MoccaCalendar", "ModificationClass");
+        when(this.documentReferenceResolver.resolve(EventConstants.MOCCA_CALENDAR_EVENT_CLASS_NAME))
+            .thenReturn(eventClassRef);
+        when(this.documentReferenceResolver.resolve(EventConstants.MOCCA_CALENDAR_EVENT_RECURRENCY_CLASS_NAME))
+            .thenReturn(recurrenceClassRef);
+        when(this.documentReferenceResolver.resolve(EventConstants.MOCCA_CALENDAR_EVENT_MODIFICATION_CLASS_NAME))
+            .thenReturn(modificationClassRef);
+        when(this.eventDoc.newXObject(eventClassRef, this.context)).thenReturn(mock(BaseObject.class));
+        when(this.eventDoc.newXObject(recurrenceClassRef, this.context)).thenReturn(mock(BaseObject.class));
+        BaseObject modificationObj = mock(BaseObject.class);
+        when(this.eventDoc.newXObject(modificationClassRef, this.context)).thenReturn(modificationObj);
+
+        String modifiedTitle = "{{groovy}}println 1{{/groovy}} <b>$x</b>";
+        RecurrentEventModification modification = mock(RecurrentEventModification.class);
+        when(modification.getModifiedTitle()).thenReturn(" " + modifiedTitle + " ");
+        CalendarEvent event = mock(CalendarEvent.class);
+        when(event.getStart()).thenReturn(new Date());
+        when(event.getEnd()).thenReturn(new Date());
+        when(event.isRecurrent()).thenReturn(1);
+        when(event.getRecurrenceFreq()).thenReturn("WEEKLY");
+        when(event.getModificationList()).thenReturn(List.of(modification));
+
+        this.importer.importCalendarEvent(this.eventDoc, event);
+
+        // The title of an event instance is plain text: it's stored as imported and not converted to wiki syntax.
+        verify(modificationObj).set(EventConstants.PROPERTY_TITLE_NAME, modifiedTitle, this.context);
+        verify(this.htmlConverter, never()).fromHTML(contains("groovy"), anyString());
     }
 
     private void assertRenamed(XWikiDocument eventDoc)

@@ -67,7 +67,10 @@ import org.xwiki.query.QueryFilter;
 import org.xwiki.query.QueryManager;
 import org.xwiki.rendering.syntax.Syntax;
 import org.xwiki.script.service.ScriptService;
+import org.xwiki.security.authorization.ContextualAuthorizationManager;
+import org.xwiki.security.authorization.Right;
 import org.xwiki.stability.Unstable;
+import org.xwiki.store.TemporaryAttachmentSessionsManager;
 import org.xwiki.wiki.descriptor.WikiDescriptor;
 import org.xwiki.wiki.descriptor.WikiDescriptorManager;
 import org.xwiki.wiki.manager.WikiManagerException;
@@ -153,6 +156,12 @@ public class MoccaCalendarScriptService implements ScriptService
 
     @Inject
     private Logger logger;
+
+    @Inject
+    private TemporaryAttachmentSessionsManager temporaryAttachmentSessionsManager;
+
+    @Inject
+    private ContextualAuthorizationManager contextualAuthorizationManager;
 
     /**
      * Get all calendars.
@@ -849,7 +858,9 @@ public class MoccaCalendarScriptService implements ScriptService
             modificationData.setLargeStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME,
                 eventData.getLargeStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME));
 
-            modificationData.setStringValue(EventConstants.PROPERTY_TITLE_NAME, xwikiEventDoc.getTitle());
+            // The title of an event instance is plain text, i.e. the event title as it is displayed.
+            modificationData.setStringValue(EventConstants.PROPERTY_TITLE_NAME,
+                xwikiEventDoc.getRenderedTitle(Syntax.PLAIN_1_0, xcontextProvider.get()));
         }
 
         return new com.xpn.xwiki.api.Object(modificationData, xcontextProvider.get());
@@ -933,6 +944,36 @@ public class MoccaCalendarScriptService implements ScriptService
         }
 
         return event;
+    }
+
+    /**
+     * @param event an event instance, as returned by {@link #getEventInstance(Document, Date)}
+     * @return a preview of the event description: its first paragraph or list and its first two images (key
+     *     {@code html}), and whether some content was left out (key {@code truncated})
+     * @since 2.23.0
+     */
+    @Unstable
+    public Map<String, Object> getDescriptionPreview(EventInstance event)
+    {
+        return Utils.getDescriptionPreview(event.getDescriptionHtml());
+    }
+
+    /**
+     * Forgets the files uploaded with the WYSIWYG editor for the given page, and deletes their temporary content. The
+     * save action does it when a page is saved, so this has to be done by the pages that save it themselves, once the
+     * uploaded files are attached to it.
+     * <p>
+     * Only the files of the current session are removed, and only if the current user can edit the page.
+     *
+     * @param documentReference the page the files were uploaded to
+     * @return {@code true} if the files were removed, {@code false} if there were none or if the rights are missing
+     * @since 2.23.0
+     */
+    @Unstable
+    public boolean removeUploadedFiles(DocumentReference documentReference)
+    {
+        return this.contextualAuthorizationManager.hasAccess(Right.EDIT, documentReference)
+            && this.temporaryAttachmentSessionsManager.removeUploadedAttachments(documentReference);
     }
 
     private void sortEvents(final List<EventInstance> events, final boolean ascending)
@@ -1105,10 +1146,11 @@ public class MoccaCalendarScriptService implements ScriptService
             modifiedInstance.setTextColor(actualTextColor);
         }
 
-        String modifiedTitle = modificationNotice.displayView(EventConstants.PROPERTY_TITLE_NAME, context);
-        if (modifiedTitle != null && !"".equals(modifiedTitle.trim())) {
-            modifiedInstance.setTitle(eventDoc.getRenderedContent(modifiedTitle,
-                eventDoc.getSyntax().toIdString(), Syntax.PLAIN_1_0.toIdString(), context));
+        // The title of an event instance is plain text, like the (displayed) title of the event document: it must not
+        // be rendered, as it is filled from the displayed event title, which is not meant to be executed.
+        String modifiedTitle = modificationNotice.getStringValue(EventConstants.PROPERTY_TITLE_NAME);
+        if (StringUtils.isNotBlank(modifiedTitle)) {
+            modifiedInstance.setTitle(modifiedTitle);
         }
         String modifiedDescription = modificationNotice
             .getStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME);
