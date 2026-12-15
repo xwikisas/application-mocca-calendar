@@ -74,7 +74,7 @@ public class MonthlySpecificEventGenerator extends AbstractRecurrentEventGenerat
     }
 
     @Override
-    protected void jumpToFirstEventAfterDate(Calendar cal, long duration, Date dateFrom)
+    protected void jumpToFirstEventAfterDate(Calendar cal, final long duration, final Date dateFrom, int... pos)
     {
         int occurrence = getOccurrence(cal);
         Calendar start = (Calendar) cal.clone();

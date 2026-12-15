@@ -52,7 +52,8 @@ public class WorkDaysEventGenerator extends AbstractRecurrentEventGenerator
     }
 
     @Override
-    protected void jumpToFirstEventAfterDate(Calendar cal, long duration, Date dateFrom) throws Exception
+    protected void jumpToFirstEventAfterDate(Calendar cal, final long duration, final Date dateFrom, int... pos)
+        throws Exception
     {
         // Jumping whole weeks can skip the work days between dateFrom and the landing day, and would land on a weekend
         // if the event started on one. So stop more than a week before dateFrom (8 days, in case of a DST change) and

@@ -55,7 +55,7 @@ public class CustomWeeklyEventGenerator extends AbstractRecurrentEventGenerator
     }
 
     @Override
-    protected void jumpToFirstEventAfterDate(Calendar cal, long duration, Date dateFrom)
+    protected void jumpToFirstEventAfterDate(Calendar cal, final long duration, final Date dateFrom, int... pos)
     {
         jumpByWholePeriods(cal, Calendar.WEEK_OF_YEAR, 1, duration, dateFrom);
     }
