@@ -35,13 +35,13 @@ import org.xwiki.component.annotation.Component;
 @Component
 @Singleton
 @Named("daily")
-public class DailyEventGenerator extends AbstractRecurrentEventGenerator
+public class DailyEventGenerator extends AbstractFixedPeriodEventGenerator
 {
     /**
-     * increment the calendar by one day.
+     * Default constructor.
      */
-    protected void incrementCalendarByOnePeriod(Calendar cal, int... pos)
+    public DailyEventGenerator()
     {
-        cal.add(Calendar.DAY_OF_YEAR, 1);
+        super(Calendar.DAY_OF_YEAR, 1);
     }
 }

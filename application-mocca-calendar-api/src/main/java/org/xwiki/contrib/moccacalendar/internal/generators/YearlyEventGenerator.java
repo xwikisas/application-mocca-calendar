@@ -35,13 +35,13 @@ import org.xwiki.component.annotation.Component;
 @Component
 @Singleton
 @Named("yearly")
-public class YearlyEventGenerator extends AbstractRecurrentEventGenerator
+public class YearlyEventGenerator extends AbstractFixedPeriodEventGenerator
 {
     /**
-     * increment the calendar by one year.
+     * Default constructor.
      */
-    protected void incrementCalendarByOnePeriod(Calendar cal, int... pos)
+    public YearlyEventGenerator()
     {
-        cal.add(Calendar.YEAR, 1);
+        super(Calendar.YEAR, 1);
     }
 }

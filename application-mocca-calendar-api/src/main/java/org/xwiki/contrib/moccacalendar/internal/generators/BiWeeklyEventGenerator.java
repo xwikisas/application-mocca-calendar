@@ -35,13 +35,13 @@ import org.xwiki.component.annotation.Component;
 @Component
 @Singleton
 @Named("biweekly")
-public class BiWeeklyEventGenerator extends AbstractRecurrentEventGenerator
+public class BiWeeklyEventGenerator extends AbstractFixedPeriodEventGenerator
 {
     /**
-     * increment the calendar by two weeks.
+     * Default constructor.
      */
-    protected void incrementCalendarByOnePeriod(Calendar cal, int... pos)
+    public BiWeeklyEventGenerator()
     {
-        cal.add(Calendar.WEEK_OF_YEAR, 2);
+        super(Calendar.WEEK_OF_YEAR, 2);
     }
 }

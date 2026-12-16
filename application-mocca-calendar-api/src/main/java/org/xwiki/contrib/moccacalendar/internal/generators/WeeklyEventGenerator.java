@@ -35,14 +35,14 @@ import org.xwiki.component.annotation.Component;
 @Named("weekly")
 @Singleton
 @Component
-public class WeeklyEventGenerator extends AbstractRecurrentEventGenerator
+public class WeeklyEventGenerator extends AbstractFixedPeriodEventGenerator
 {
     /**
-     * increment the calendar by one week.
+     * Default constructor.
      */
-    protected void incrementCalendarByOnePeriod(Calendar cal, int... pos)
+    public WeeklyEventGenerator()
     {
-        cal.add(Calendar.WEEK_OF_YEAR, 1);
+        super(Calendar.WEEK_OF_YEAR, 1);
     }
 }
 
