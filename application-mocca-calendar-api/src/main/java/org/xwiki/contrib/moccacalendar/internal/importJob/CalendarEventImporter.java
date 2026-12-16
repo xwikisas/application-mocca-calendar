@@ -29,6 +29,7 @@ import javax.inject.Named;
 import javax.inject.Provider;
 import javax.inject.Singleton;
 
+import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 import org.xwiki.component.annotation.Component;
@@ -172,8 +173,11 @@ public class CalendarEventImporter
             eventModObj.set(EventConstants.PROPERTY_STARTDATE_NAME, eventModification.getModifiedStartDate(),
                 wikiContext);
             eventModObj.set(EventConstants.PROPERTY_ENDDATE_NAME, eventModification.getModifiedEndDate(), wikiContext);
-            addConvertedPropertyToObject(eventModification.getModifiedTitle(), eventModObj,
-                EventConstants.PROPERTY_TITLE_NAME);
+            // The title of an event instance is plain text, like the iCalendar summary it comes from.
+            String modifiedTitle = eventModification.getModifiedTitle();
+            if (StringUtils.isNotBlank(modifiedTitle)) {
+                eventModObj.set(EventConstants.PROPERTY_TITLE_NAME, modifiedTitle.trim(), wikiContext);
+            }
 
             addConvertedPropertyToObject(eventModification.getModifiedDescription(), eventModObj,
                 EventConstants.PROPERTY_DESCRIPTION_NAME);

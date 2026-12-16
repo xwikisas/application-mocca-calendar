@@ -68,6 +68,7 @@
       <number>6</number>
       <picker>0</picker>
       <prettyName>description</prettyName>
+      <restricted>1</restricted>
       <rows>5</rows>
       <size>40</size>
       <unmodifiable>0</unmodifiable>

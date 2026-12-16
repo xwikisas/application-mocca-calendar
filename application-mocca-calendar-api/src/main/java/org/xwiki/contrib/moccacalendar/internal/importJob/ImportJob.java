@@ -21,11 +21,13 @@ package org.xwiki.contrib.moccacalendar.internal.importJob;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.moccacalendar.importJob.ImportJobRequest;
@@ -57,6 +59,12 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
      * Mocca calendar import job type.
      */
     public static final String JOB_TYPE = "moccacalendar.import";
+
+    /**
+     * Runs of line breaks (ASCII control characters, next line, line and paragraph separators) and of other control
+     * characters, none of which belong in a title.
+     */
+    private static final Pattern LINE_BREAKS_AND_CONTROLS = Pattern.compile("[\\p{Cntrl}\\u0085\\u2028\\u2029]+");
 
     @Inject
     private Provider<XWikiContext> wikiContextProvider;
@@ -104,7 +112,7 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
                     progressManager.endStep(this);
                     break;
                 }
-                String eventName = calendarEvent.getTitle().trim();
+                String eventName = getEventName(calendarEvent);
                 if (eventName.isEmpty()) {
                     continue;
                 }
@@ -123,6 +131,16 @@ public class ImportJob extends AbstractJob<ImportJobRequest, ImportJobStatus> im
         } finally {
             this.progressManager.popLevelProgress(this);
         }
+    }
+
+    /**
+     * An iCalendar summary can contain line breaks, so we join them as the event name is used as the title and the name
+     * of the event page, which hold a single line of text.
+     */
+    private String getEventName(CalendarEvent calendarEvent)
+    {
+        String title = StringUtils.defaultString(calendarEvent.getTitle());
+        return LINE_BREAKS_AND_CONTROLS.matcher(title).replaceAll(" ").trim();
     }
 
     private void batchSave(List<XWikiDocument> eventDocuments) throws XWikiException

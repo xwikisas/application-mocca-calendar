@@ -36,6 +36,7 @@ import javax.inject.Named;
 import javax.inject.Provider;
 import javax.inject.Singleton;
 
+import org.apache.commons.lang3.StringUtils;
 import org.joda.time.DateTime;
 import org.slf4j.Logger;
 import org.xwiki.component.annotation.Component;
@@ -742,7 +743,9 @@ public class MoccaCalendarScriptService implements ScriptService
             modificationData.setLargeStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME,
                 eventData.getLargeStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME));
 
-            modificationData.setStringValue(EventConstants.PROPERTY_TITLE_NAME, xwikiEventDoc.getTitle());
+            // The title of an event instance is plain text, i.e. the event title as it is displayed.
+            modificationData.setStringValue(EventConstants.PROPERTY_TITLE_NAME,
+                xwikiEventDoc.getRenderedTitle(Syntax.PLAIN_1_0, xcontextProvider.get()));
         }
 
         return new com.xpn.xwiki.api.Object(modificationData, xcontextProvider.get());
@@ -998,10 +1001,11 @@ public class MoccaCalendarScriptService implements ScriptService
             modifiedInstance.setTextColor(actualTextColor);
         }
 
-        String modifiedTitle = modificationNotice.displayView(EventConstants.PROPERTY_TITLE_NAME, context);
-        if (modifiedTitle != null && !"".equals(modifiedTitle.trim())) {
-            modifiedInstance.setTitle(eventDoc.getRenderedContent(modifiedTitle,
-                eventDoc.getSyntax().toIdString(), Syntax.PLAIN_1_0.toIdString(), context));
+        // The title of an event instance is plain text, like the (displayed) title of the event document: it must not
+        // be rendered, as it is filled from the displayed event title, which is not meant to be executed.
+        String modifiedTitle = modificationNotice.getStringValue(EventConstants.PROPERTY_TITLE_NAME);
+        if (StringUtils.isNotBlank(modifiedTitle)) {
+            modifiedInstance.setTitle(modifiedTitle);
         }
         String modifiedDescription = modificationNotice
             .getStringValue(EventConstants.PROPERTY_DESCRIPTION_NAME);
