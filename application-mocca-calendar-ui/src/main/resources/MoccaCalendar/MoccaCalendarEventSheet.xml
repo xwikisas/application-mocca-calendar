@@ -706,15 +706,16 @@ require(['jquery', 'xwiki-l10n!mocca-calendar-recurrent'], function($, l10n) {
 
  // Keep the duration of the event when its start date is moved, like other calendar applications do.
   const datePairs = [
-    ['MoccaCalendar\\.MoccaCalendarEventClass_0_startDate',
-      'MoccaCalendar\\.MoccaCalendarEventClass_0_endDate'],
-    ['MoccaCalendar\\.Code\\.MoccaCalendarEventModificationClass_0_startDate',
-      'MoccaCalendar\\.Code\\.MoccaCalendarEventModificationClass_0_endDate']
+    ['#MoccaCalendar\\.MoccaCalendarEventClass_0_startDate',
+      '#MoccaCalendar\\.MoccaCalendarEventClass_0_endDate'],
+    // The object number varies: it is -1 for an instance that was never modified.
+    ['[id^="MoccaCalendar.Code.MoccaCalendarEventModificationClass_"][id$="_startDate"]',
+      '[id^="MoccaCalendar.Code.MoccaCalendarEventModificationClass_"][id$="_endDate"]']
   ];
 
   datePairs.forEach(function (datePair) {
-    $(document).on('dp.change', '#' + datePair[0], function (event) {
-      const $endDate = $('#' + datePair[1]);
+    $(document).on('dp.change', datePair[0], function (event) {
+      const $endDate = $(datePair[1]);
       const endPicker = $endDate.data('DateTimePicker');
       if (!event.date || !event.oldDate || !endPicker || !endPicker.date()) {
         return;
