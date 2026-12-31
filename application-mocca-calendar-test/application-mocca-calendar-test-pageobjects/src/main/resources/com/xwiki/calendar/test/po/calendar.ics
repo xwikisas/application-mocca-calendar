@@ -1,0 +1,4 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//XWiki//Calendar Application tests//EN
+{events}END:VCALENDAR

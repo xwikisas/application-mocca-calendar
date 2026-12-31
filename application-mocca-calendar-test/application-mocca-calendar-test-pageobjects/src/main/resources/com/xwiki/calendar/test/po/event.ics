@@ -1,0 +1,7 @@
+BEGIN:VEVENT
+UID:event-{number}@calendar.test
+DTSTAMP:{timestamp}
+{start}
+{end}
+SUMMARY:{title}
+{properties}END:VEVENT
