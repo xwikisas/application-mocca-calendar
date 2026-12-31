@@ -608,7 +608,7 @@ if (typeof(XWiki) == "undefined" || typeof(XWiki.widgets) == "undefined" || type
         purify.sanitize(l10n['core.widgets.confirmationBox.notification.inProgress']), 'inprogress');
       new Ajax.Request(this.helper.deleteEventInstanceUrl, {
         method: 'post',
-        parameters: {'instanceStart' : this.interactionParameters.event.start.format('YYYY-MM-DD[T]HH:mm'), 'event' : this.interactionParameters.event.id, 'outputSyntax':'plain', 'form_token': this.helper.formToken },
+        parameters: {'instanceStart' : this.interactionParameters.event.instanceStart, 'event' : this.interactionParameters.event.id, 'outputSyntax':'plain', 'form_token': this.helper.formToken },
         onSuccess: function(response) {
           if (response.status == 0) {
             return;

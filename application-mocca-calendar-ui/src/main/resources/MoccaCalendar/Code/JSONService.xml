@@ -161,6 +161,10 @@
     'color' : $color,
     'recurrent' : $event.isRecurrent()
   })
+  #if($event.isRecurrent())
+    ## Deletions are matched by the original start, which differs from the displayed one for modified instances.
+    #set($discard = $eventMap.put('instanceStart', $jsondateformat.print($origStartDate)))
+  #end
   #if("$textColor" != "")
     #set($discard = $eventMap.put("textColor", $textColor))
   #end
