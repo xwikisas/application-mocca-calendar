@@ -326,6 +326,12 @@ $doc.display($field)
     #set($dateFormat = $xwiki.getXWikiPreference('dateformat', 'yyyy/MM/dd HH:mm'))
   #end
 
+  #set($instanceTitle = "$!doc.getValue('title')")
+  #if($instanceTitle.trim() == '')
+    ## The title of the instance was not modified.
+    #set($instanceTitle = $doc.plainTitle)
+  #end
+
   &lt;div id="oneEventFields" data-original-format="$dateFormat"&gt;
 
     ; &lt;label for="${editOnePrefix}_title"&gt;
@@ -333,7 +339,7 @@ $doc.display($field)
         &lt;span class="xRequired"&gt;&lt;/span&gt;
       &lt;/label&gt;
     : &lt;input id="${editOnePrefix}_title" type="text" name="${editOnePrefix}_title"
-        value="$services.rendering.escape($escapetool.xml($doc.title), 'xwiki/2.1')" /&gt;
+        value="$services.rendering.escape($escapetool.xml($instanceTitle), 'xwiki/2.1')" /&gt;
     ; &lt;label for="${editOnePrefix}_startDate"&gt;
         $services.rendering.escape($escapetool.xml($doc.displayPrettyName('startDate', false, false)), 'xwiki/2.1')
         &lt;span class="xRequired"&gt;&lt;/span&gt;
